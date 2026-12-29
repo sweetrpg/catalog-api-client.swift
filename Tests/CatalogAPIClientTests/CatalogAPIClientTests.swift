@@ -386,6 +386,42 @@ final class CatalogAPIClientTests: XCTestCase {
     XCTAssertEqual(decoded?["fields"] as? [String], ["title"])
   }
 
+  func testAcceptVersionRequestBodyEncodesVetoes() throws {
+    let vetoes = RemovalVetoes(
+      removedPublisherIds: ["p1"], removedCredits: [RemovedCredit(personId: "u1", role: "author")],
+      addedStudioIds: ["s9"])
+    let data = try JSONEncoder().encode(AcceptVersionRequestBody(fields: nil, vetoes: vetoes))
+    let decoded = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+    let sent = decoded?["vetoes"] as? [String: Any]
+    XCTAssertEqual(sent?["removedPublisherIds"] as? [String], ["p1"])
+    XCTAssertEqual(sent?["addedStudioIds"] as? [String], ["s9"])
+    XCTAssertEqual(
+      (sent?["removedCredits"] as? [[String: String]])?.first, ["personId": "u1", "role": "author"])
+    XCTAssertNil(sent?["removedStudioIds"])
+  }
+
+  func testAcceptVersionRequestBodyOmitsVetoesWhenNone() throws {
+    let data = try JSONEncoder().encode(AcceptVersionRequestBody(fields: ["title"]))
+    let decoded = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+    XCTAssertNil(decoded?["vetoes"])
+  }
+
+  func testReviewVersionResultDecodesKept() throws {
+    let json = """
+      {"version": 4, "state": "live", "kept": {"removedLicenseIds": ["l1"],
+       "removedCredits": [{"personId": "u1", "role": "editor"}]}}
+      """
+    let result = try JSONDecoder().decode(ReviewVersionResult.self, from: Data(json.utf8))
+    XCTAssertEqual(result.kept?.removedLicenseIds, ["l1"])
+    XCTAssertEqual(result.kept?.removedCredits, [RemovedCredit(personId: "u1", role: "editor")])
+  }
+
+  func testReviewVersionResultKeptIsNilWhenAbsent() throws {
+    let json = #"{"version": 4, "state": "live"}"#
+    let result = try JSONDecoder().decode(ReviewVersionResult.self, from: Data(json.utf8))
+    XCTAssertNil(result.kept)
+  }
+
   func testReviewVersionResultDecodesConflicts() throws {
     let json = """
       {"version": 3, "state": "live", "conflicts": ["title"]}
