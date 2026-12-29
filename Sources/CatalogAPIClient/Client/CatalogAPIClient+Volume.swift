@@ -67,12 +67,16 @@ extension CatalogAPIClient {
   }
 
   /// Accepts a submitted volume version in full (`fields: nil`) or in part (`fields` lists which
-  /// changed field names to accept). Editor/admin only, enforced by catalog-api.
+  /// changed field names to accept). `vetoes` refuses link changes: removals to keep, additions
+  /// to leave off; the result's `kept` lists the removals that stayed. Editor/admin only,
+  /// enforced by catalog-api.
   public func acceptVolumeVersion(
-    id: String, version: Int, token: String, fields: [String]? = nil
+    id: String, version: Int, token: String, fields: [String]? = nil,
+    vetoes: RemovalVetoes? = nil
   ) async throws -> ReviewVersionResult {
     try await withSpan("accept-volume-version") { _ in
-      let body = try JSONEncoder().encode(AcceptVersionRequestBody(fields: fields))
+      let body = try JSONEncoder().encode(
+        AcceptVersionRequestBody(fields: fields, vetoes: vetoes))
       let (data, status) = try await send(
         method: "POST", path: "/volumes/\(id)/versions/\(version)/accept", token: token,
         body: body)
